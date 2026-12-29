@@ -27,24 +27,7 @@ public extension DeveloperPortal {
         debugLog("[SideSign] Starting authenticate...")
         verboseLog("[SideSign] Authenticating Apple ID: \(sanitizedAppleID)")
 
-        let clientDictionary: [String: any Sendable] = [
-            "bootstrap": true,
-            "icscrec": true,
-            "pbe": false,
-            "prkgen": true,
-            "svct": customHeaders.grandSlam.service,
-            "capp": customHeaders.grandSlam.clientAppName,
-            "loc": anisetteData.locale,
-            "X-Apple-Locale": anisetteData.locale,
-            "X-Apple-I-MD": anisetteData.oneTimePassword,
-            "X-Apple-I-MD-M": anisetteData.machineID,
-            "X-Mme-Device-Id": anisetteData.deviceID,
-            "X-Apple-I-MD-LU": anisetteData.localUserID,
-            "X-Apple-I-MD-RINFO": anisetteData.routingInfo,
-            "X-Apple-I-SRL-NO": anisetteData.grandSlamSerialNumber,
-            "X-Apple-I-Client-Time": anisetteData.clientTime,
-            "X-Apple-I-TimeZone": anisetteData.timeZone
-        ]
+        let clientDictionary = Self.clientProvidedData(anisetteData, service: customHeaders.grandSlam.service, appName: customHeaders.grandSlam.clientAppName)
 
         guard let srpClient = SRPClient(),
               let publicKey = srpClient.startAuthentication()
@@ -303,6 +286,22 @@ public extension DeveloperPortal {
         return AuthSession(account: account, session: session)
     }
 
+    /// The "cpd" of a sign-in request, limited to the fields that iloader sends.
+    internal static func clientProvidedData(_ anisetteData: AnisetteData, service: String, appName: String) -> [String: any Sendable] {
+        [
+            "bootstrap": "true",
+            "icscrec": "true",
+            "pbe": "false",
+            "prkgen": "true",
+            "svct": service,
+            "capp": appName,
+            "loc": anisetteData.locale,
+            "X-Apple-I-MD": anisetteData.oneTimePassword,
+            "X-Apple-I-MD-M": anisetteData.machineID,
+            "X-Mme-Device-Id": anisetteData.deviceID
+        ]
+    }
+
     func sendAuthenticationRequest(parameters requestParameters: [String: any Sendable], anisetteData: AnisetteData, xcodeVersion: String? = nil) async throws -> [String: any Sendable] {
         let requestURL = Constants.URLs.grandSlamAuth
         let h = customHeaders
@@ -321,7 +320,7 @@ public extension DeveloperPortal {
         var headers: [String: String] = [
             "Content-Type": "text/x-xml-plist",
             "X-MMe-Client-Info": anisetteData.grandSlamClientInfo,
-            "Accept": "*/*",
+            "Accept": "text/x-xml-plist",
             "User-Agent": h.grandSlam.userAgent,
             "X-Apple-Client-App-Name": h.grandSlam.clientAppName,
             "X-Apple-I-Client-Bundle-Id": h.grandSlam.clientBundleID,

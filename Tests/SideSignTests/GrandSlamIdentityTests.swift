@@ -54,4 +54,13 @@ struct GrandSlamIdentityTests {
         #expect(anisetteResyncSIM(from: ["hsc": 409, "X-Apple-I-MD-DATA": sim]) == nil)
         #expect(anisetteResyncSIM(from: ["hsc": 434]) == nil)
     }
+
+    @Test
+    func clientProvidedDataMatchesReference() {
+        let data = DeveloperPortal.clientProvidedData(anisette(serial: "0"), service: "iCloud", appName: "Xcode")
+        #expect(Set(data.keys) == ["bootstrap", "icscrec", "pbe", "prkgen", "svct", "capp", "loc",
+                                   "X-Apple-I-MD", "X-Apple-I-MD-M", "X-Mme-Device-Id"])
+        #expect(data["bootstrap"] as? String == "true")
+        #expect(data["capp"] as? String == "Xcode")
+    }
 }

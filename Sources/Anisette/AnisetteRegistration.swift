@@ -137,7 +137,7 @@ public extension AnisetteDataManager {
         request.timeoutInterval = Constants.Anisette.remoteRequestTimeout
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "identifier": withUnsafeBytes(of: identifier.uuid) { $0.map { String(format: "%02x", $0) }.joined() },
+            "identifier": withUnsafeBytes(of: identifier.uuid) { Data($0).base64EncodedString() },
             "adi_pb": adiBlob.base64EncodedString(),
             "sim": sim,
             "device_id": current.deviceID,
