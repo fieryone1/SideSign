@@ -536,6 +536,7 @@ public final class AnisetteDataManager: @unchecked Sendable {
         identifier: UUID,
         existingAdiBlob: Data? = nil,
         headers: AnisetteRequestHeaders? = nil,
+        newIdentifier: (@Sendable () async -> UUID)? = nil,
         onError: (@Sendable (Error) async throws -> Bool)? = nil,
         onSuccess: (@Sendable (URL) -> Void)? = nil
     ) async throws -> (data: AnisetteData, newAdiBlob: Data?) {
@@ -546,6 +547,7 @@ public final class AnisetteDataManager: @unchecked Sendable {
 
         let start = (startIndex >= 0 && startIndex < servers.count) ? startIndex : 0
         var lastError: Error?
+        var identifier = identifier
 
         debugLog("[Anisette Failover] Starting failover across \(servers.count) servers (start index: \(start))...")
 
@@ -567,6 +569,10 @@ public final class AnisetteDataManager: @unchecked Sendable {
             } catch {
                 lastError = error
                 debugLog("[Anisette Failover] Server [\(triedCount + 1)/\(servers.count)] '\(serverURL.absoluteString)' failed: \(error.localizedDescription)")
+                // Apple answers 503 when an identifier starts registering twice in a row.
+                if existingAdiBlob == nil, triedCount + 1 < servers.count, let newIdentifier {
+                    identifier = await newIdentifier()
+                }
             }
         }
 
