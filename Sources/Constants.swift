@@ -21,6 +21,7 @@ public enum Constants {
         public static let clientBundleID = "com.apple.dt.Xcode"
         // GrandSlam answers -29004 to the anisette placeholder serial "0".
         public static let fallbackSerialNumber = "C02000000000"
+        public static let registrationXcodeVersion = "27.0 (27A5218g)"
     }
 
     // https://idmsa.apple.com/appleauth/auth/devices

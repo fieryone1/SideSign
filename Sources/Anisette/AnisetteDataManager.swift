@@ -433,14 +433,31 @@ public final class AnisetteDataManager: @unchecked Sendable {
             }
         }
 
-        let clientInfo = headers?.clientInfo ?? Constants.Anisette.defaultClientInfo
+        var requestHeaders = (headers ?? AnisetteRequestHeaders()).completed(for: identifier)
+        let clientInfo = requestHeaders.clientInfo ?? Constants.Anisette.defaultClientInfo
         let client = try await getClient(for: resolvedMode, clientInfo: clientInfo)
 
         do {
-            let (rawHeaders, newBlob) = try await client.getAnisetteData(
+            var adiBlob = existingAdiBlob
+            var newBlob: Data?
+            if adiBlob?.isEmpty ?? true {
+                let paths = registrationPaths(for: resolvedMode)
+                let registration = try await AnisetteRegistration(
+                    provider: client.provider,
+                    libDir: paths.libDir,
+                    provisioningDir: paths.provisioningDir,
+                    identifier: identifier,
+                    headers: requestHeaders
+                ).run()
+                adiBlob = registration.adiPb
+                newBlob = registration.adiPb
+                requestHeaders.routingInfo = registration.routingInfo ?? requestHeaders.routingInfo
+            }
+
+            let (rawHeaders, _) = try await client.getAnisetteData(
                 identifier: identifier,
-                storage: .memory(existingBlob: existingAdiBlob),
-                headers: headers
+                storage: .memory(existingBlob: adiBlob),
+                headers: requestHeaders
             )
 
             let anisetteData = try Self.validateAndCreateAnisetteData(from: rawHeaders)
@@ -467,6 +484,14 @@ public final class AnisetteDataManager: @unchecked Sendable {
                 }
             }
             throw error
+        }
+    }
+
+    private func registrationPaths(for mode: AnisetteMode) -> (libDir: String, provisioningDir: String) {
+        switch mode {
+        case .remote: return ("", provisioningDir.path)
+        case .localODA(let libs, let provisioning): return (libs.path, (provisioning ?? provisioningDir).path)
+        case .remoteODA: return (libsDir.path, provisioningDir.path)
         }
     }
 

@@ -1,3 +1,4 @@
+import AnisetteKit
 import Foundation
 import Testing
 @testable import SideSign
@@ -29,5 +30,19 @@ struct GrandSlamIdentityTests {
         #expect(config.userAgent == "custom")
         #expect(config.clientAppName == "Xcode")
         #expect(config.clientBundleID == "com.apple.dt.Xcode")
+    }
+
+    @Test
+    func registrationReplacesPlaceholders() {
+        let id = UUID()
+        let headers = AnisetteRequestHeaders().completed(for: id)
+        #expect(headers.serialNumber == "C02000000000")
+        #expect(headers.clientInfo?.contains("<Mac OS X;") == true)
+        #expect(headers.localUserID?.count == 64)
+        #expect(headers.localUserID != AnisetteRequestHeaders().completed(for: UUID()).localUserID)
+
+        let custom = AnisetteRequestHeaders().with { $0.serialNumber = "C02ABC"; $0.localUserID = "mine" }.completed(for: id)
+        #expect(custom.serialNumber == "C02ABC")
+        #expect(custom.localUserID == "mine")
     }
 }
