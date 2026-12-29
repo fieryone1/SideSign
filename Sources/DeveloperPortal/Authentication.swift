@@ -365,6 +365,11 @@ public extension DeveloperPortal {
             throw ServerError.missingKey(key: "Status", jsonPayload: rawStr)
         }
 
+        if let sim = anisetteResyncSIM(from: status) {
+            debugLog("[SideSign] Auth endpoint asked for an anisette resync")
+            throw ServerError.anisetteResyncRequired(sim: sim)
+        }
+
         let errorCode = status["ec"] as? Int ?? 0
         if errorCode != 0 {
             let errorDesc = status["em"] as? String

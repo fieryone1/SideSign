@@ -12,9 +12,9 @@ import FoundationNetworking
 
 /// Registers a new anisette identity with Apple.
 ///
-/// AnisetteKit can do this too, but it has no way to send the application identity headers, and Apple
-/// answers its final request with HTTP 401. That also strands the native ADI session, so every later
-/// attempt in the same process fails with -45063.
+/// AnisetteKit can do this too, but it has no way to send the application identity headers that
+/// GrandSlam now expects. Apple refuses identities made by the Android ADI library (on-device and
+/// older servers) whatever the headers are, with HTTP 401 and -29003.
 struct AnisetteRegistration {
     let provider: any AnisetteDataProvider
     let libDir: String
@@ -108,6 +108,8 @@ extension AnisetteRequestHeaders {
     /// Fills in what a registered Mac would send. Values the user set are kept.
     func completed(for identifier: UUID) -> AnisetteRequestHeaders {
         AnisetteRequestHeaders.defaultHeaders.applyingOverrides(self).with {
+            if self.clientInfo == nil { $0.clientInfo = Constants.Anisette.defaultClientInfo }
+            if self.userAgent == nil { $0.userAgent = Constants.Anisette.defaultUserAgent }
             $0.clientInfo = $0.clientInfo?.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;")
             if ["", "0"].contains($0.serialNumber ?? "") { $0.serialNumber = Constants.GrandSlam.fallbackSerialNumber }
             // AnisetteKit's default local user ID is one constant shared by every install.
@@ -117,5 +119,41 @@ extension AnisetteRequestHeaders {
             }
             if $0.deviceID == nil { $0.deviceID = identifier.uuidString }
         }
+    }
+}
+
+/// The base64 data to resync with, if a GrandSlam status asks for that (hsc 434).
+func anisetteResyncSIM(from status: [String: any Sendable]) -> String? {
+    guard status["hsc"] as? Int == 434 else { return nil }
+    if let data = status["X-Apple-I-MD-DATA"] as? Data { return data.base64EncodedString() }
+    return status["X-Apple-I-MD-DATA"] as? String
+}
+
+public extension AnisetteDataManager {
+    /// Has a v3 server resync an identity, returning `current` with a new one-time password.
+    func resync(server: URL, identifier: UUID, adiBlob: Data, sim: String, current: AnisetteData) async throws -> AnisetteData {
+        var request = URLRequest(url: server.appendingPathComponent(Constants.URLs.v3GetHeaders))
+        request.httpMethod = "POST"
+        request.timeoutInterval = Constants.Anisette.remoteRequestTimeout
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "identifier": withUnsafeBytes(of: identifier.uuid) { $0.map { String(format: "%02x", $0) }.joined() },
+            "adi_pb": adiBlob.base64EncodedString(),
+            "sim": sim,
+            "device_id": current.deviceID,
+            "md_lu": current.localUserID
+        ])
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard status == 200, let json = try JSONSerialization.jsonObject(with: data) as? [String: String] else {
+            throw AnisetteError.badServerResponse(statusCode: status, payload: "Resync failed")
+        }
+        let fresh = try AnisetteDataResponse(from: json)
+        clearCache()
+        var result = current
+        result.oneTimePassword = fresh.oneTimePassword
+        result.machineID = fresh.machineID
+        return result
     }
 }

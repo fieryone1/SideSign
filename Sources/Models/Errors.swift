@@ -75,6 +75,8 @@ public enum ServerError: LocalizedError, CustomStringConvertible, Sendable {
     case invalidResponseFormat(rawPayload: String)
     case missingKey(key: String, jsonPayload: String)
     case underlyingError(code: Int, message: String)
+    /// Apple wants the anisette identity resynced with `sim` before it accepts the sign-in.
+    case anisetteResyncRequired(sim: String)
 
     public var description: String {
         switch self {
@@ -82,6 +84,7 @@ public enum ServerError: LocalizedError, CustomStringConvertible, Sendable {
         case .invalidResponseFormat(let rawPayload):          return "invalidResponseFormat:\n\(rawPayload)"
         case .missingKey(let key, let jsonPayload):           return "missingKey(\"\(key)\"):\n\(jsonPayload)"
         case .underlyingError(let code, let message):         return "underlyingError(code: \(code), message: \"\(message)\")"
+        case .anisetteResyncRequired:                         return "anisetteResyncRequired"
         }
     }
 
@@ -91,6 +94,7 @@ public enum ServerError: LocalizedError, CustomStringConvertible, Sendable {
         case .invalidResponseFormat(let rawPayload):          return "Invalid server response: unparseable format\n\(rawPayload)"
         case .missingKey(let key, let jsonPayload):           return "Invalid server response: missing required key '\(key)'\n\(jsonPayload)"
         case .underlyingError(let code, let message):         return "\(message) (\(code))"
+        case .anisetteResyncRequired:                         return "Apple asked for the anisette identity to be resynced."
         }
     }
 }

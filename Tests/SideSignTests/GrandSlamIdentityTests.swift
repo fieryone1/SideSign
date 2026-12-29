@@ -45,4 +45,13 @@ struct GrandSlamIdentityTests {
         #expect(custom.serialNumber == "C02ABC")
         #expect(custom.localUserID == "mine")
     }
+
+    @Test
+    func resyncIsOnlyReadFromStatus434() {
+        let sim = Data([1, 2, 3])
+        #expect(anisetteResyncSIM(from: ["hsc": 434, "X-Apple-I-MD-DATA": sim]) == "AQID")
+        #expect(anisetteResyncSIM(from: ["hsc": 434, "X-Apple-I-MD-DATA": "AQID"]) == "AQID")
+        #expect(anisetteResyncSIM(from: ["hsc": 409, "X-Apple-I-MD-DATA": sim]) == nil)
+        #expect(anisetteResyncSIM(from: ["hsc": 434]) == nil)
+    }
 }
