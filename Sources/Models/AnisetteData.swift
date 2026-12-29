@@ -79,3 +79,16 @@ public struct AnisetteData: Sendable, Codable, Equatable, Hashable {
         }
     }
 }
+
+extension AnisetteData {
+    /// Serial number for GrandSlam, replacing the "0" placeholder that it rejects.
+    var grandSlamSerialNumber: String {
+        let trimmed = serialNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed.isEmpty || trimmed == "0") ? Constants.GrandSlam.fallbackSerialNumber : trimmed
+    }
+
+    /// Client info for GrandSlam, which answers HTTP 503 to the "macOS" spelling.
+    var grandSlamClientInfo: String {
+        clientInfo.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;")
+    }
+}
